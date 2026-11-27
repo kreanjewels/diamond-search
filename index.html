@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diamond Search | KREAN JEWELS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f1eb;color:#27261f;font:1rem system-ui,sans-serif}main{max-width:76rem;margin:auto;padding:clamp(1rem,5vw,4rem)}header{padding-bottom:1.2rem;border-bottom:1px solid #c9c1b2}header span{letter-spacing:.2em;font-size:.8rem}h1{font:clamp(2.5rem,7vw,5rem) Georgia,serif;margin:.45rem 0}form{margin:1.75rem 0}fieldset{border:0;padding:0;margin:0 0 1rem}.grid,#results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:1rem}#results{grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}label{display:block;font-weight:600}input,select,button{font:inherit;padding:.65rem;border:1px solid #817b70;border-radius:.3rem}input,select{display:block;width:100%;margin-top:.35rem;background:white;color:inherit}button{cursor:pointer;background:#263e34;color:white;margin-right:.5rem}button[type=reset]{background:transparent;color:inherit}article{background:#fff;border:1px solid #d4cec1;padding:1.25rem;border-radius:.4rem}h2{font:1.45rem Georgia,serif;margin:0}p{line-height:1.5}#status{font-weight:600}
+</style></head><body><main>
+<header><span>KREAN JEWELS</span><h1>Diamond Search</h1><p>Demo catalog. Stones, prices, and certificate labs are illustrative.</p></header>
+<form><fieldset class="grid" id="categories" aria-label="Diamond grades"></fieldset><fieldset class="grid" aria-label="Carat, price and order">
+<label>Minimum carat<input name="caratMin" type="number" step="any" min="0"></label><label>Maximum carat<input name="caratMax" type="number" step="any" min="0"></label>
+<label>Minimum price (USD)<input name="priceMin" type="number" step="any" min="0"></label><label>Maximum price (USD)<input name="priceMax" type="number" step="any" min="0"></label>
+<label>Sort by<select name="sort"><option value="price">Lowest price</option><option value="carat">Highest carat</option></select></label>
+</fieldset><button>Search diamonds</button><button type="reset">Clear filters</button></form>
+<p id="status" role="status"></p><section id="results" aria-label="Diamond search results"></section>
+</main><script>const fields = {shape:"Shape", cut:"Cut", color:"Color", clarity:"Clarity", certificate:"Certificate lab"};
+const catalog = [
+  ["Round",1.02,"Excellent","D","VS1","IGI",460],
+  ["Oval",1.51,"Not graded","E","VVS2","IGI",720],
+  ["Emerald",2.04,"Not graded","F","VS1","IGI",970],
+  ["Round",2.18,"Ideal","E","VVS1","IGI",1120],
+  ["Pear",1.28,"Not graded","F","VS2","GIA",630],
+  ["Round",1.30,"Excellent","G","VS2","GIA",650],
+  ["Cushion",2.40,"Not graded","D","VVS2","IGI",1290],
+  ["Marquise",1.80,"Not graded","E","VS1","IGI",850]
+].map(([shape,carat,cut,color,clarity,certificate,price]) => ({shape,carat,cut,color,clarity,certificate,price}));
+
+function search(stones, filters) {
+  const ranges = ["carat","price"].map(key => {
+    const min = filters.get(key + "Min");
+    const max = filters.get(key + "Max");
+    return {key, min: min === "" ? 0 : Number(min), max: max === "" ? Infinity : Number(max)};
+  });
+  if (ranges.some(({min,max}) => Number.isNaN(min) || Number.isNaN(max) || min < 0 || min > max)) {
+    throw Error("Enter valid ranges with the minimum at or below the maximum.");
+  }
+  const matches = stones.filter(stone =>
+    Object.keys(fields).every(key => !filters.get(key) || stone[key] === filters.get(key)) &&
+    ranges.every(({key,min,max}) => stone[key] >= min && stone[key] <= max));
+  return matches.sort(filters.get("sort") === "carat" ? (a,b) => b.carat-a.carat : (a,b) => a.price-b.price);
+}
+
+const form = document.querySelector("form");
+const results = document.querySelector("#results");
+const status = document.querySelector("#status");
+const price = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0});
+for (const [key,label] of Object.entries(fields)) {
+  const wrapper = document.createElement("label");
+  wrapper.textContent = label;
+  const select = document.createElement("select");
+  select.name = key;
+  select.add(new Option("Any " + label.toLowerCase(),""));
+  for (const value of [...new Set(catalog.map(stone => stone[key]))].sort()) select.add(new Option(value,value));
+  wrapper.append(select);
+  document.querySelector("#categories").append(wrapper);
+}
+function render() {
+  results.replaceChildren();
+  try {
+    const matches = search(catalog,new FormData(form));
+    status.textContent = matches.length ? matches.length + " sample diamonds" : "No matches. Try broadening your filters.";
+    for (const stone of matches) {
+      const card = document.createElement("article");
+      const heading = document.createElement("h2");
+      heading.textContent = stone.shape + " · " + stone.carat.toFixed(2) + " ct";
+      const grades = document.createElement("p");
+      grades.textContent = stone.color + " color · " + stone.clarity + " clarity";
+      const report = document.createElement("p");
+      report.textContent = "Cut: " + stone.cut + " · Lab: " + stone.certificate;
+      const cost = document.createElement("strong");
+      cost.textContent = price.format(stone.price);
+      card.append(heading,grades,report,cost);
+      results.append(card);
+    }
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+form.addEventListener("submit", event => { event.preventDefault(); render(); });
+form.addEventListener("reset", () => queueMicrotask(render));
+render();</script></body></html>
